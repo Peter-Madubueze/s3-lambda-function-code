@@ -1,36 +1,49 @@
 # AWS Lambda S3 Large File Upload Notification
 
-This AWS Lambda function is designed to monitor an S3 bucket and send a notification whenever a file larger than 10GB is uploaded to the bucket. The function utilizes AWS services including S3, Lambda, and SNS to provide real-time alerts for large file uploads.
+This repository contains an AWS Lambda function written in Python. Amazon S3 invokes the function when an object is uploaded. The function checks whether the object exceeds 10 GB and, if it does, publishes a notification to Amazon SNS.
+
+## Repository contents
+
+| File | Description |
+| --- | --- |
+| [`Lambda Function (Python)`](Lambda%20Function%20%28Python%29) | Python source for the Lambda handler |
+| `README.md` | Project documentation |
+| `.gitignore` | Standard Python ignore rules |
 
 ## Overview
 
-When a new object is uploaded to an S3 bucket, this Lambda function is triggered by an S3 event. It checks the size of the uploaded object, and if the size exceeds 10GB, it sends an SNS notification to alert the operator.
+When a new object is uploaded to an S3 bucket, S3 can send an `ObjectCreated` event to this Lambda function. The handler reads the bucket name and object key from the event, calls `head_object` to get the object size, and compares that size with 10 GB (`10 * 1024 * 1024 * 1024` bytes). Objects larger than 10 GB trigger an SNS notification. Smaller objects are logged and do not generate a notification.
 
-### Features:
-- Triggers on S3 `ObjectCreated` events (file uploads).
-- Checks the size of the uploaded object.
-- Sends an SNS notification if the file size is greater than 10GB.
+### Features
+
+- Triggers on S3 `ObjectCreated` events (file uploads)
+- Checks the size of the uploaded object
+- Sends an SNS notification if the file size is greater than 10 GB
 
 ## Prerequisites
 
-Before deploying the Lambda function, ensure you have the following:
+Before deploying the Lambda function, ensure you have:
 
-- **AWS Account**: With appropriate IAM permissions.
-- **S3 Bucket**: The bucket where large files will be uploaded.
-- **SNS Topic**: Set up an SNS topic to receive notifications (e.g., email notifications for the operator).
-- **IAM Role**: Ensure the Lambda function has the necessary permissions (to access S3 and SNS).
+- **AWS account** with IAM permissions to configure Lambda, S3 event notifications, SNS, and the execution role
+- **S3 bucket** where files will be uploaded
+- **SNS topic** for operator notifications (for example, email)
+- **IAM role** that allows the Lambda function to call `s3:HeadObject` on the bucket objects and `sns:Publish` on the topic
 
-## AWS Services Used
+## AWS services used
 
-- **AWS Lambda**: Executes the function upon S3 upload events.
-- **Amazon S3**: Stores the files being uploaded.
-- **Amazon SNS**: Sends the notification to the operator.
+- **AWS Lambda**: Runs the Python handler when S3 delivers an upload event
+- **Amazon S3**: Stores uploaded objects and emits the trigger event
+- **Amazon SNS**: Delivers the large-file notification
 
-## Lambda Function Code
+## Configuration
 
-The Lambda function is written in Python 3.x. It is triggered by an S3 `ObjectCreated` event and checks if the uploaded file exceeds 10GB in size. If the file is larger than 10GB, it sends an SNS notification.
+Set the Lambda environment variable `SNS_TOPIC_ARN` to the ARN of the SNS topic that should receive alerts. The handler reads this value when the module loads.
 
-### Lambda Function Code
+The size threshold is 10 GB, defined in the handler as `10 * 1024 * 1024 * 1024` bytes.
+
+## Lambda function code
+
+The source lives in [`Lambda Function (Python)`](Lambda%20Function%20%28Python%29). It is Python 3.x and uses the AWS SDK for Python (`boto3`).
 
 ```python
 import json
@@ -42,7 +55,7 @@ s3_client = boto3.client('s3')
 sns_client = boto3.client('sns')
 
 # SNS topic ARN (to notify the operator)
-SNS_TOPIC_ARN = os.environ['SNS_TOPIC_ARN']  # Set in Lambda environment variables
+SNS_TOPIC_ARN = os.environ['SNS_TOPIC_ARN']  # You can set this in Lambda environment variables
 
 def lambda_handler(event, context):
     # Extract bucket name and object key from the event
@@ -70,3 +83,4 @@ def lambda_handler(event, context):
     except Exception as e:
         print(f"Error occurred: {str(e)}")
         raise e
+```
